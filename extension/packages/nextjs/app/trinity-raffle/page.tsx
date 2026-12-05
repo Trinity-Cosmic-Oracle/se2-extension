@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Address } from "@scaffold-ui/components";
 import type { NextPage } from "next";
 import { formatEther, keccak256, toHex } from "viem";
 import { useAccount } from "wagmi";
-import { Address } from "@scaffold-ui/components";
 import { useScaffoldReadContract, useScaffoldWriteContract, useTargetNetwork } from "~~/hooks/scaffold-eth";
 
 const STATUS = ["No draw yet", "Waiting for the oracle", "Result is final", "Draw failed: refund and retry"];
@@ -20,7 +20,10 @@ const TrinityRaffle: NextPage = () => {
   }, []);
 
   const { data: closesAt } = useScaffoldReadContract({ contractName: "ScheduledRaffle", functionName: "closesAt" });
-  const { data: entrantCount } = useScaffoldReadContract({ contractName: "ScheduledRaffle", functionName: "entrantCount" });
+  const { data: entrantCount } = useScaffoldReadContract({
+    contractName: "ScheduledRaffle",
+    functionName: "entrantCount",
+  });
   const { data: entered } = useScaffoldReadContract({
     contractName: "ScheduledRaffle",
     functionName: "entered",
@@ -111,7 +114,11 @@ const TrinityRaffle: NextPage = () => {
           )}
 
           {!finished && drawState === 2 && (
-            <button className="btn btn-accent" disabled={isMining} onClick={() => writeRaffle({ functionName: "finishDraw" })}>
+            <button
+              className="btn btn-accent"
+              disabled={isMining}
+              onClick={() => writeRaffle({ functionName: "finishDraw" })}
+            >
               Reveal the winner
             </button>
           )}
@@ -127,7 +134,8 @@ const TrinityRaffle: NextPage = () => {
 
           <p className="text-sm opacity-70">
             On Base or Arbitrum One the result usually arrives 2–3 minutes after payment and becomes final after a
-            5-minute challenge window. If nothing arrives within 17 minutes, the fee can be reclaimed. Check any order at{" "}
+            5-minute challenge window. If nothing arrives within 17 minutes, the fee can be reclaimed. Check any order
+            at{" "}
             <a className="link" href="https://trinityoracle.dev" target="_blank" rel="noreferrer">
               trinityoracle.dev
             </a>
