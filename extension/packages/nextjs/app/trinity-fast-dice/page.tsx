@@ -98,8 +98,22 @@ const ERC20_ABI = [
   },
 ] as const;
 
+const MOCK_USDC_ABI = [
+  {
+    type: "function",
+    name: "mint",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "to", type: "address" },
+      { name: "amount", type: "uint256" },
+    ],
+    outputs: [],
+  },
+] as const;
+
 const USDC_DECIMALS = 6;
 const USDC_PACK_COST = 2_500_000n;
+const LOCAL_USDC_MINT_AMOUNT = 10_000_000n;
 const REQUEST_STATUS = ["Unknown", "Waiting for callback", "Fulfilled", "Refunded"];
 const DICE_FACES = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
 
@@ -128,6 +142,7 @@ const TrinityFastDice: NextPage = () => {
   const [recentRolls, setRecentRolls] = useState<RollEntry[]>([]);
   const [selectedRequestId, setSelectedRequestId] = useState<bigint | undefined>(undefined);
   const [isWarping, setIsWarping] = useState(false);
+  const [isMintingUsdc, setIsMintingUsdc] = useState(false);
   const [isApprovingUsdc, setIsApprovingUsdc] = useState(false);
   const [usdcError, setUsdcError] = useState<string | undefined>(undefined);
 
@@ -340,11 +355,34 @@ const TrinityFastDice: NextPage = () => {
   });
   const { writeContractAsync: writeUsdc } = useWriteContract();
 
-  const isBusy = isDiceMining || isMockMining || isWarping || isApprovingUsdc;
+  const isBusy = isDiceMining || isMockMining || isWarping || isMintingUsdc || isApprovingUsdc;
   const packFeeWithBuffer = packFee !== undefined ? (packFee * 102n) / 100n : undefined;
   const singleDrawFeeWithBuffer = singleDrawFee !== undefined ? (singleDrawFee * 102n) / 100n : undefined;
   const hasEnoughUsdc = usdcBalance !== undefined && usdcBalance >= USDC_PACK_COST;
   const hasUsdcAllowance = usdcAllowance !== undefined && usdcAllowance >= USDC_PACK_COST;
+
+  const handleMintLocalUsdc = async () => {
+    if (!isLocal || !address || !usdcAddress || !hasUsdc) return;
+    setUsdcError(undefined);
+    setIsMintingUsdc(true);
+    try {
+      const hash = await writeUsdc({
+        address: usdcAddress,
+        abi: MOCK_USDC_ABI,
+        functionName: "mint",
+        args: [address, LOCAL_USDC_MINT_AMOUNT],
+        chainId: targetNetwork.id,
+      });
+      if (publicClient) {
+        await publicClient.waitForTransactionReceipt({ hash });
+      }
+      await refetchUsdcBalance();
+    } catch (error) {
+      setUsdcError(error instanceof Error ? error.message : "Local mock USDC mint failed");
+    } finally {
+      setIsMintingUsdc(false);
+    }
+  };
 
   const handleApproveUsdc = async () => {
     if (!usdcAddress || !fastDiceAddress || !hasUsdc) return;
@@ -494,6 +532,15 @@ const TrinityFastDice: NextPage = () => {
                       : "…"}
                 </span>
               </div>
+              {isLocal && (
+                <button
+                  className="btn btn-accent btn-sm w-full"
+                  disabled={!address || isBusy}
+                  onClick={handleMintLocalUsdc}
+                >
+                  {isMintingUsdc ? "Minting mock USDC…" : "Local only: mint 10.00 mock USDC"}
+                </button>
+              )}
               <div className="flex flex-col sm:flex-row gap-2">
                 <button
                   className="btn btn-outline btn-sm flex-1"
@@ -515,7 +562,11 @@ const TrinityFastDice: NextPage = () => {
                 </button>
               </div>
               {address && usdcBalance !== undefined && !hasEnoughUsdc && (
-                <p className="text-xs opacity-70">You need at least 2.50 USDC to fund a 50-draw pack.</p>
+                <p className="text-xs opacity-70">
+                  {isLocal
+                    ? "Mint mock USDC above, or have at least 2.50 USDC to fund a 50-draw pack."
+                    : "You need at least 2.50 USDC to fund a 50-draw pack."}
+                </p>
               )}
               {usdcError && <p className="text-xs text-error break-words">{usdcError}</p>}
             </div>

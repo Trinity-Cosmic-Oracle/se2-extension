@@ -8,9 +8,9 @@ npx create-eth@latest -e Trinity-Cosmic-Oracle/se2-extension
 
 ## What you get
 
-- `packages/foundry/contracts/trinity/` — `ScheduledRaffle` + `TrinityConsumer` + `ITrinityOracleV2` + `MockTrinityOracle` (Scheduled v2), plus `FastDice` + `ITrinityFastLaneV1` + `MockTrinityFastLane` (Fast Lane v1)
+- `packages/foundry/contracts/trinity/` — `ScheduledRaffle` + `TrinityConsumer` + `ITrinityOracleV2` + `MockTrinityOracle` (Scheduled v2), plus `FastDice` + `ITrinityFastLaneV1` + `MockTrinityFastLane` + `MockUsdc` (Fast Lane v1)
 - `packages/foundry/script/DeployTrinityRaffle.s.sol` — deploys the Scheduled v2 mock + 2-minute raffle locally, or a 1-day raffle against live Scheduled v2 on Base / Arbitrum One
-- `packages/foundry/script/DeployTrinityFastDice.s.sol` — deploys the Fast Lane v1 mock + `FastDice` locally, or points `FastDice` at live `TrinityFastLaneV1` on Base / Arbitrum One
+- `packages/foundry/script/DeployTrinityFastDice.s.sol` — deploys `MockUsdc` + `MockTrinityFastLane` + `FastDice` locally, or points `FastDice` at live `TrinityFastLaneV1` on Base / Arbitrum One
 - `packages/foundry/test/TrinityRaffle.t.sol` and `TrinityFastDice.t.sol` — Foundry tests for both tiers
 - `/trinity-raffle` page — enter, pay for the draw, (locally) simulate delivery, reveal the winner
 - `/trinity-fast-dice` page — buy a 50-draw pack (ETH or USDC), roll dice, (locally) simulate the Fast Lane callback, test 3-minute refunds, and inspect roll results
@@ -23,7 +23,7 @@ yarn deploy     # terminal 2
 yarn start      # terminal 3, open http://localhost:3000/trinity-raffle or /trinity-fast-dice
 ```
 - **Raffle (`/trinity-raffle`)**: enter with the burner wallet, wait 2 minutes, request the draw, press "simulate oracle delivery", wait 30 seconds, reveal the winner.
-- **Fast Dice (`/trinity-fast-dice`)**: buy a 50-draw pack, roll dice, press "simulate Fast Lane callback" to see the result, or roll again and use "fast-forward 3 min" + "Claim refund" to test the 3-minute refund path.
+- **Fast Dice (`/trinity-fast-dice`)**: buy a 50-draw pack with ETH (or mint 10.00 mock USDC locally, approve 2.50 USDC, and buy a pack with USDC), roll dice, press "simulate Fast Lane callback" to see the result, or roll again and use "fast-forward 3 min" + "Claim refund" to test the 3-minute refund path.
 
 ## Go live
 
