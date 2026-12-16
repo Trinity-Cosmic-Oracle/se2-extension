@@ -1,6 +1,6 @@
 # Trinity Cosmic Oracle — Scaffold-ETH 2 extension
 
-Adds a scheduled raffle drawn with [Trinity Cosmic Oracle](https://trinityoracle.dev) randomness to a new Scaffold-ETH 2 app (Foundry).
+Adds verifiable [Trinity Cosmic Oracle](https://trinityoracle.dev) randomness starters (both Scheduled v2 Raffle and Fast Lane v1 Dice callback) to a new Scaffold-ETH 2 app (Foundry).
 
 ```bash
 npx create-eth@latest -e Trinity-Cosmic-Oracle/se2-extension
@@ -8,9 +8,10 @@ npx create-eth@latest -e Trinity-Cosmic-Oracle/se2-extension
 
 ## What you get
 
-- `packages/foundry/contracts/trinity/` — `ScheduledRaffle`, the `TrinityConsumer` base contract, the oracle interface and a local mock
-- `packages/foundry/script/DeployTrinityRaffle.s.sol` — deploys the mock + a 2-minute raffle locally, or a 1-day raffle against the live oracle on Base / Arbitrum One
-- `packages/foundry/test/TrinityRaffle.t.sol` — raffle tests
+- `packages/foundry/contracts/trinity/` — `ScheduledRaffle` + `TrinityConsumer` + `ITrinityOracleV2` + `MockTrinityOracle` (Scheduled v2), plus `FastDice` + `ITrinityFastLaneV1` + `MockTrinityFastLane` (Fast Lane v1)
+- `packages/foundry/script/DeployTrinityRaffle.s.sol` — deploys the Scheduled v2 mock + 2-minute raffle locally, or a 1-day raffle against live Scheduled v2 on Base / Arbitrum One
+- `packages/foundry/script/DeployTrinityFastDice.s.sol` — deploys the Fast Lane v1 mock + `FastDice` locally, or points `FastDice` at live `TrinityFastLaneV1` on Base / Arbitrum One
+- `packages/foundry/test/TrinityRaffle.t.sol` and `TrinityFastDice.t.sol` — Foundry tests for both tiers
 - `/trinity-raffle` page — enter, pay for the draw, (locally) simulate delivery, reveal the winner
 
 ## Try it locally
@@ -26,10 +27,15 @@ Enter with the burner wallet, wait 2 minutes, request the draw, press "simulate 
 
 ```bash
 yarn deploy --file DeployTrinityRaffle.s.sol --network base
+# or deploy the Fast Lane v1 callback starter ($2.50 / 50 draws, ~4.5s median callback):
+yarn deploy --file DeployTrinityFastDice.s.sol --network base
 ```
-Then add `chains.base` to `targetNetworks` in `packages/nextjs/scaffold.config.ts`. Each draw costs a flat $2.50 (paid in ETH here, quoted on-chain) plus gas. Results usually arrive 2–3 minutes after payment and are final after a 5-minute challenge window; if nothing arrives within 17 minutes the fee can be reclaimed.
+Then add `chains.base` to `targetNetworks` in `packages/nextjs/scaffold.config.ts`.
 
-Live service contract on Base (8453) and Arbitrum One (42161): `0xf6D7335C95239DD697518e575cb0caFD5560099c`.
-More examples (jury, tournament seeding, NFT reveal): https://github.com/Trinity-Cosmic-Oracle/trinity-cosmic-oracle
+Live contracts on Base (8453) and Arbitrum One (42161):
+- Scheduled v2 & Seed Anchor: `0xf6D7335C95239DD697518e575cb0caFD5560099c` ($2.50/draw, 2–3 min + 5-min finality window, 17-min refund)
+- Fast Lane v1: `0x71F0Ab18dc561a1c468fAaF4E27F712E7305A9D3` ($2.50 / 50 draws = $0.05/draw, ~4.5 s median EIP-2537 BLS12-381 callback, 3-min refund)
+
+More examples (jury, tournament seeding, NFT reveal, Fast Lane docs): https://github.com/Trinity-Cosmic-Oracle/trinity-cosmic-oracle
 
 MIT license.
