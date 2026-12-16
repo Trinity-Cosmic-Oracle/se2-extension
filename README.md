@@ -13,7 +13,7 @@ npx create-eth@latest -e Trinity-Cosmic-Oracle/se2-extension
 - `packages/foundry/script/DeployTrinityFastDice.s.sol` — deploys the Fast Lane v1 mock + `FastDice` locally, or points `FastDice` at live `TrinityFastLaneV1` on Base / Arbitrum One
 - `packages/foundry/test/TrinityRaffle.t.sol` and `TrinityFastDice.t.sol` — Foundry tests for both tiers
 - `/trinity-raffle` page — enter, pay for the draw, (locally) simulate delivery, reveal the winner
-- `/trinity-fast-dice` page — buy a 50-draw pack, roll dice, (locally) simulate the Fast Lane callback, test 3-minute refunds, and inspect roll results
+- `/trinity-fast-dice` page — buy a 50-draw pack (ETH or USDC), roll dice, (locally) simulate the Fast Lane callback, test 3-minute refunds, and inspect roll results
 
 ## Try it locally
 

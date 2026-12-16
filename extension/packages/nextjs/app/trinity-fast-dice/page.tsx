@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { Address } from "@scaffold-ui/components";
 import type { NextPage } from "next";
-import { formatEther, keccak256, toHex } from "viem";
-import { useAccount, useBlock, usePublicClient, useReadContract } from "wagmi";
+import { formatEther, formatUnits, keccak256, toHex, zeroAddress } from "viem";
+import { useAccount, useBlock, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import {
   useDeployedContractInfo,
   useScaffoldReadContract,
@@ -14,6 +14,13 @@ import {
 } from "~~/hooks/scaffold-eth";
 
 const FAST_LANE_ABI = [
+  {
+    type: "function",
+    name: "usdc",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "address" }],
+  },
   {
     type: "function",
     name: "drawCredits",
@@ -61,8 +68,49 @@ const FAST_LANE_ABI = [
   },
 ] as const;
 
+const ERC20_ABI = [
+  {
+    type: "function",
+    name: "balanceOf",
+    stateMutability: "view",
+    inputs: [{ name: "account", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "allowance",
+    stateMutability: "view",
+    inputs: [
+      { name: "owner", type: "address" },
+      { name: "spender", type: "address" },
+    ],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "approve",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "spender", type: "address" },
+      { name: "amount", type: "uint256" },
+    ],
+    outputs: [{ name: "", type: "bool" }],
+  },
+] as const;
+
+const USDC_DECIMALS = 6;
+const USDC_PACK_COST = 2_500_000n;
 const REQUEST_STATUS = ["Unknown", "Waiting for callback", "Fulfilled", "Refunded"];
 const DICE_FACES = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+
+const formatUsdc = (amount: bigint) => {
+  const formatted = formatUnits(amount, USDC_DECIMALS);
+  const [whole, fraction = ""] = formatted.split(".");
+  if (fraction.length <= 2) {
+    return `${whole}.${fraction.padEnd(2, "0")}`;
+  }
+  return `${whole}.${fraction}`;
+};
 
 type RollEntry = {
   requestId: string;
@@ -80,6 +128,8 @@ const TrinityFastDice: NextPage = () => {
   const [recentRolls, setRecentRolls] = useState<RollEntry[]>([]);
   const [selectedRequestId, setSelectedRequestId] = useState<bigint | undefined>(undefined);
   const [isWarping, setIsWarping] = useState(false);
+  const [isApprovingUsdc, setIsApprovingUsdc] = useState(false);
+  const [usdcError, setUsdcError] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
@@ -133,6 +183,42 @@ const TrinityFastDice: NextPage = () => {
   const { data: fastLaneAddress } = useScaffoldReadContract({
     contractName: "FastDice",
     functionName: "fastLane",
+  });
+
+  const { data: usdcAddress } = useReadContract({
+    address: fastLaneAddress,
+    abi: FAST_LANE_ABI,
+    functionName: "usdc",
+    chainId: targetNetwork.id,
+    query: {
+      enabled: Boolean(fastLaneAddress),
+    },
+  });
+
+  const hasUsdc = Boolean(usdcAddress && usdcAddress !== zeroAddress);
+
+  const { data: usdcBalance, refetch: refetchUsdcBalance } = useReadContract({
+    address: usdcAddress,
+    abi: ERC20_ABI,
+    functionName: "balanceOf",
+    args: address ? [address] : undefined,
+    chainId: targetNetwork.id,
+    query: {
+      enabled: Boolean(hasUsdc && address),
+      refetchInterval: 5000,
+    },
+  });
+
+  const { data: usdcAllowance, refetch: refetchUsdcAllowance } = useReadContract({
+    address: usdcAddress,
+    abi: ERC20_ABI,
+    functionName: "allowance",
+    args: address && fastDiceAddress ? [address, fastDiceAddress] : undefined,
+    chainId: targetNetwork.id,
+    query: {
+      enabled: Boolean(hasUsdc && address && fastDiceAddress),
+      refetchInterval: 5000,
+    },
   });
 
   const { data: drawCredits, refetch: refetchCredits } = useReadContract({
@@ -252,10 +338,49 @@ const TrinityFastDice: NextPage = () => {
   const { writeContractAsync: writeMockFastLane, isMining: isMockMining } = useScaffoldWriteContract({
     contractName: "MockTrinityFastLane",
   });
+  const { writeContractAsync: writeUsdc } = useWriteContract();
 
-  const isBusy = isDiceMining || isMockMining || isWarping;
+  const isBusy = isDiceMining || isMockMining || isWarping || isApprovingUsdc;
   const packFeeWithBuffer = packFee !== undefined ? (packFee * 102n) / 100n : undefined;
   const singleDrawFeeWithBuffer = singleDrawFee !== undefined ? (singleDrawFee * 102n) / 100n : undefined;
+  const hasEnoughUsdc = usdcBalance !== undefined && usdcBalance >= USDC_PACK_COST;
+  const hasUsdcAllowance = usdcAllowance !== undefined && usdcAllowance >= USDC_PACK_COST;
+
+  const handleApproveUsdc = async () => {
+    if (!usdcAddress || !fastDiceAddress || !hasUsdc) return;
+    setUsdcError(undefined);
+    setIsApprovingUsdc(true);
+    try {
+      const hash = await writeUsdc({
+        address: usdcAddress,
+        abi: ERC20_ABI,
+        functionName: "approve",
+        args: [fastDiceAddress, USDC_PACK_COST],
+        chainId: targetNetwork.id,
+      });
+      if (publicClient) {
+        await publicClient.waitForTransactionReceipt({ hash });
+      }
+      await refetchUsdcAllowance();
+    } catch (error) {
+      setUsdcError(error instanceof Error ? error.message : "USDC approval failed");
+    } finally {
+      setIsApprovingUsdc(false);
+    }
+  };
+
+  const handleFundPackWithUsdc = async () => {
+    setUsdcError(undefined);
+    try {
+      await writeDice({
+        functionName: "fundPacksWithUsdc",
+        args: [1n],
+      });
+      await Promise.all([refetchCredits(), refetchUsdcBalance(), refetchUsdcAllowance()]);
+    } catch (error) {
+      setUsdcError(error instanceof Error ? error.message : "USDC pack purchase failed");
+    }
+  };
 
   const targetRound = activeRequest ? activeRequest[1] : undefined;
   const refundAfter = activeRequest ? Number(activeRequest[3]) : undefined;
@@ -346,6 +471,55 @@ const TrinityFastDice: NextPage = () => {
           >
             Or pay per roll ($0.05 ETH)
           </button>
+
+          {hasUsdc && (
+            <div className="rounded-xl bg-base-200 p-4 space-y-3">
+              <div className="flex justify-between items-center text-sm">
+                <span className="font-semibold">Or pay with USDC (flat $2.50 / 50 draws)</span>
+                {usdcAddress && <Address address={usdcAddress} />}
+              </div>
+              <div className="flex justify-between text-sm">
+                <span>Your USDC balance</span>
+                <span className="font-mono font-semibold">
+                  {!address ? "Connect wallet" : usdcBalance !== undefined ? `${formatUsdc(usdcBalance)} USDC` : "…"}
+                </span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span>USDC allowance for FastDice</span>
+                <span className="font-mono font-semibold">
+                  {!address
+                    ? "Connect wallet"
+                    : usdcAllowance !== undefined
+                      ? `${formatUsdc(usdcAllowance)} USDC`
+                      : "…"}
+                </span>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  className="btn btn-outline btn-sm flex-1"
+                  disabled={!address || !fastDiceAddress || isBusy || hasUsdcAllowance}
+                  onClick={handleApproveUsdc}
+                >
+                  {isApprovingUsdc
+                    ? "Approving USDC…"
+                    : hasUsdcAllowance
+                      ? "USDC approved (2.50+)"
+                      : "Approve 2.50 USDC"}
+                </button>
+                <button
+                  className="btn btn-primary btn-sm flex-1"
+                  disabled={!address || isBusy || !hasUsdcAllowance || !hasEnoughUsdc}
+                  onClick={handleFundPackWithUsdc}
+                >
+                  Buy 50-draw pack (2.50 USDC)
+                </button>
+              </div>
+              {address && usdcBalance !== undefined && !hasEnoughUsdc && (
+                <p className="text-xs opacity-70">You need at least 2.50 USDC to fund a 50-draw pack.</p>
+              )}
+              {usdcError && <p className="text-xs text-error break-words">{usdcError}</p>}
+            </div>
+          )}
 
           {activeRequestId !== undefined && (
             <div className="rounded-xl bg-base-200 p-4 space-y-3">
