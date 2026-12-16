@@ -2,7 +2,7 @@ export const extraSections = `## Trinity Cosmic Oracle randomness
 
 This project includes both Trinity Cosmic Oracle starters (\`packages/foundry/contracts/trinity/\`):
 - **Scheduled Raffle (Scheduled v2, pull model):** \`ScheduledRaffle.sol\`, page \`/trinity-raffle\`, live contract \`0xf6D7335C95239DD697518e575cb0caFD5560099c\` ($2.50 flat per draw, 2-3 min + 5-min challenge window, 17-min refund).
-- **Fast Dice (Fast Lane v1, ~4.5 s callback):** \`FastDice.sol\`, \`DeployTrinityFastDice.s.sol\`, live contract \`0x71F0Ab18dc561a1c468fAaF4E27F712E7305A9D3\` (50-draw $2.50 packs / $0.05 single, EIP-2537 BLS12-381 verification, \`trinityFulfill\` callback capped at 150,000 gas, 3-min refund).
+- **Fast Dice (Fast Lane v1, ~4.5 s callback):** \`FastDice.sol\`, \`DeployTrinityFastDice.s.sol\`, page \`/trinity-fast-dice\`, live contract \`0x71F0Ab18dc561a1c468fAaF4E27F712E7305A9D3\` (50-draw $2.50 packs / $0.05 single, EIP-2537 BLS12-381 verification, \`trinityFulfill\` callback capped at 150,000 gas, 3-min refund).
 
 Rules:
 - Scheduled v2: request with \`_requestRandomness(msg.value)\`, then read \`drawStatus(requestId)\` and act only on \`Ready\`. Keep \`SOURCE_TERMS_HASH\` fixed; freeze inputs before requesting.
