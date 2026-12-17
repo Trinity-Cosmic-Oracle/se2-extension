@@ -35,9 +35,11 @@ yarn deploy --file DeployTrinityFastDice.s.sol --network base
 Then add `chains.base` to `targetNetworks` in `packages/nextjs/scaffold.config.ts`.
 
 Live contracts on Base (8453) and Arbitrum One (42161):
-- Scheduled v2 & Seed Anchor: `0xf6D7335C95239DD697518e575cb0caFD5560099c` ($2.50/draw, 2–3 min + 5-min finality window, 17-min refund)
+- Scheduled v2 & Seed Anchor: `0xf6D7335C95239DD697518e575cb0caFD5560099c` ($2.50/draw, 2–3 min + 5-min finality window, 17-min refund; optionally supports **Pre-Committed Cosmic Salting** via `nonce = keccak256(abi.encode("TRINITY_COSMIC_SALT_V1", beaconPacketHash, userSalt))`, where `drand` provides 100% of unpredictability and NOAA telemetry provides verifiable physical provenance)
 - Fast Lane v1: `0x71F0Ab18dc561a1c468fAaF4E27F712E7305A9D3` ($2.50 / 50 draws = $0.05/draw, ~4.5 s median EIP-2537 BLS12-381 callback, 3-min refund)
 
-More examples (jury, tournament seeding, NFT reveal, Fast Lane docs): https://github.com/Trinity-Cosmic-Oracle/trinity-cosmic-oracle
+More examples & plain Markdown docs for developers and AI agents:
+- Starter kit & Cosmic Salting guide: https://github.com/Trinity-Cosmic-Oracle/trinity-cosmic-oracle
+- Plain Markdown / AI-crawler specs: https://trinityoracle.dev/llms-full.txt · https://trinityoracle.dev/index.md · https://trinityoracle.dev/architecture.md · https://trinityoracle.dev/beacon.md · https://trinityoracle.dev/fast-lane.md
 
 MIT license.
